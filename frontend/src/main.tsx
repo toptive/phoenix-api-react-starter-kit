@@ -32,7 +32,6 @@ window.addEventListener("storage", (event) => {
   }
 })
 window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => applyAppearance(readAppearance()))
-// The landing arrives prerendered. Replace it after bootstrap resolves into the SPA shell.
 const element = document.getElementById("root")
 if (!element) throw new Error("Missing application root")
 const publicLegal = document.getElementById("prerendered-legal")
@@ -45,15 +44,30 @@ if (publicLegal?.textContent) {
     /* A stale static artifact can always load through the API. */
   }
 }
-document.querySelectorAll("[data-prerendered]").forEach((metadata) => metadata.remove())
-createRoot(element).render(
-  <StrictMode>
-    <I18nextProvider i18n={i18n}>
-      <QueryClientProvider client={queryClient}>
-        <NetworkStatus />
-        <RouterProvider router={router} />
-        <Toaster position="bottom-right" richColors closeButton />
-      </QueryClientProvider>
-    </I18nextProvider>
-  </StrictMode>,
-)
+function mount(root: HTMLElement) {
+  document.querySelectorAll("[data-prerendered]").forEach((metadata) => metadata.remove())
+  createRoot(root).render(
+    <StrictMode>
+      <I18nextProvider i18n={i18n}>
+        <QueryClientProvider client={queryClient}>
+          <NetworkStatus />
+          <RouterProvider router={router} />
+          <Toaster position="bottom-right" richColors closeButton />
+        </QueryClientProvider>
+      </I18nextProvider>
+    </StrictMode>,
+  )
+}
+// A prerendered page stays on screen until the router has loaded. If bootstrap cannot be
+// fetched (for example a crawler that obeys robots.txt for subresources), the static page
+// is a better answer than the noindex error page, so the SPA does not mount at all.
+if (element.querySelector("main")) {
+  void router
+    .load()
+    .catch(() => undefined)
+    .then(() => {
+      if (queryClient.getQueryData(qk.bootstrap)) mount(element)
+    })
+} else {
+  mount(element)
+}

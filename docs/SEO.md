@@ -35,6 +35,22 @@ the API so crawler discovery still works on the public host.
 /errors/403 /errors/404 /errors/500
 ```
 
+Each allowing group also has `Allow:` lines, after `Allow: /` and before the `Disallow:`
+lines, for the read-only GET endpoints a public page (home, `/es`, `/legal/terms`) calls
+while it renders (`@render` in `RobotsController`):
+
+```text
+/api/v1/bootstrap /api/v1/locales/ /api/v1/legal-pages/
+```
+
+Googlebot's renderer obeys robots.txt for subresources; the longest matching rule wins, so
+these beat `Disallow: /api`. Without them the root route cannot load bootstrap and the
+crawler would see the noindex error page. **A new API call on a public page goes in that
+list.** Never add a write endpoint (the page-view `POST /api/v1/events` stays blocked).
+
+On a prerendered page `main.tsx` waits for `router.load()` and mounts the SPA only when
+bootstrap loaded; otherwise the static prerendered page (and its head metadata) stays.
+
 AI-training bots (`GPTBot`, `ClaudeBot`, `Google-Extended`, `CCBot`) get individual groups;
 only bots listed in `allowed_training_bots` are allowed (all four by default). Removed bots
 get `Disallow: /`. Both open and locked robots responses end with
