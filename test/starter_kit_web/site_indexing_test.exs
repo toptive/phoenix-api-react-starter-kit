@@ -21,8 +21,13 @@ defmodule StarterKitWeb.SiteIndexingTest do
   test "robots.txt has groups for search and AI-training crawlers", %{conn: conn} do
     robots = conn |> get(~p"/robots.txt") |> response(200)
 
-    assert robots =~ "User-agent: *\nAllow: /\nDisallow: /admin\n"
+    render =
+      "Allow: /api/v1/bootstrap\nAllow: /api/v1/locales/\nAllow: /api/v1/legal-pages/\n"
+
+    assert robots =~ "User-agent: *\nAllow: /\n#{render}Disallow: /admin\n"
+    assert robots =~ "User-agent: Googlebot\nAllow: /\n#{render}Disallow: /admin\n"
     assert robots =~ "User-agent: OAI-SearchBot\nAllow: /\n"
+    refute robots =~ "Allow: /api/v1/events"
     assert robots =~ "User-agent: GPTBot\nAllow: /\n"
     assert robots =~ "Sitemap: http://localhost:5173/sitemap.xml"
 

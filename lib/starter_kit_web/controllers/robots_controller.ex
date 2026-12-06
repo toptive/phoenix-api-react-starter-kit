@@ -5,6 +5,11 @@ defmodule StarterKitWeb.RobotsController do
   AI-training crawlers are allowed only when listed in
   `config :starter_kit, :allowed_training_bots`. While the indexing lock is on
   (`Plugs.SiteIndexing`), everything is disallowed.
+
+  `@render` lists the read-only GET endpoints a public page (home, `/es`, `/legal/terms`)
+  calls while it renders. Crawlers such as Googlebot obey robots.txt for subresources, so
+  each one gets an `Allow:` line; the longest matching rule wins over `Disallow: /api`.
+  A new API call on a public page goes in that list (never a write endpoint).
   """
   use StarterKitWeb, :controller
 
@@ -12,6 +17,7 @@ defmodule StarterKitWeb.RobotsController do
 
   @search ~w(Googlebot Bingbot OAI-SearchBot ChatGPT-User Claude-SearchBot Claude-User PerplexityBot Perplexity-User)
   @training ~w(GPTBot ClaudeBot Google-Extended CCBot)
+  @render ~w(/api/v1/bootstrap /api/v1/locales/ /api/v1/legal-pages/)
   @private ~w(/admin /api /dashboard /onboarding /settings /session /registration /magic-links /invitations /auth /email-subscriptions /sudo/new /session/check-your-email /errors/403 /errors/404 /errors/500)
 
   def show(conn, _params) do
@@ -32,8 +38,11 @@ defmodule StarterKitWeb.RobotsController do
     Enum.join(groups, "\n")
   end
 
-  defp group(agent, true),
-    do: "User-agent: #{agent}\nAllow: /\n" <> Enum.map_join(@private, "", &"Disallow: #{&1}\n")
+  defp group(agent, true) do
+    "User-agent: #{agent}\nAllow: /\n" <>
+      Enum.map_join(@render, "", &"Allow: #{&1}\n") <>
+      Enum.map_join(@private, "", &"Disallow: #{&1}\n")
+  end
 
   defp group(agent, false), do: "User-agent: #{agent}\nDisallow: /\n"
 end
